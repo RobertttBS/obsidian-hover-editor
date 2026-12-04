@@ -91,7 +91,7 @@ export default class HoverEditorPlugin extends Plugin {
     this.app.workspace.onLayoutReady(() => {
       this.patchSlidingPanes();
       this.patchLinkHover();
-      setTimeout(() => {
+      window.setTimeout(() => {
         // workaround to ensure our plugin shows up properly within Style Settings
         this.app.workspace.trigger("css-change");
       }, 2000);
@@ -135,7 +135,9 @@ export default class HoverEditorPlugin extends Plugin {
                   }
                 }
               }
-            } catch {}
+            } catch {
+              /* ignore */
+            }
             return result;
           };
         },
@@ -165,7 +167,7 @@ export default class HoverEditorPlugin extends Plugin {
   }
 
   patchQuickSwitcher() {
-    const plugin = this;
+    const spawnPopover = this.spawnPopover.bind(this);
     const { QuickSwitcherModal } = this.app.internalPlugins.plugins.switcher.instance;
     const uninstaller = around(QuickSwitcherModal.prototype, {
       open(old) {
@@ -175,11 +177,12 @@ export default class HoverEditorPlugin extends Plugin {
             // Obsidian 1.6 deletes existing instructions on setInstructions(),
             // so patch the element to not empty(); setTimeout will remove the
             // patch once the current event is over
-            setTimeout(around(this.instructionsEl, {
+            const uninstallEmpty = around(this.instructionsEl, {
               empty(next) {
                 return () => {};
               }
-            }), 0);
+            });
+            window.setTimeout(() => uninstallEmpty(), 0);
           }
           this.setInstructions([
             {
@@ -191,7 +194,7 @@ export default class HoverEditorPlugin extends Plugin {
             this.close();
             const item = this.chooser.values[this.chooser.selectedItem];
             if (!item?.file) return;
-            const newLeaf = plugin.spawnPopover(undefined, () => this.app.workspace.setActiveLeaf(newLeaf, false, true)
+            const newLeaf = spawnPopover(undefined, () => this.app.workspace.setActiveLeaf(newLeaf, false, true)
             );
             newLeaf.openFile(item.file);
             return false;
@@ -206,7 +209,7 @@ export default class HoverEditorPlugin extends Plugin {
   }
 
   patchItemView() {
-    const plugin = this;
+    const getPlugin = () => this;
     // Once 0.15.3+ is min. required Obsidian, this can be simplified to View + "onPaneMenu"
     const [cls, method] = View.prototype["onPaneMenu"] ? [View, "onPaneMenu"] : [ItemView, "onMoreOptionsMenu"];
     const uninstaller = around(cls.prototype, {
@@ -219,7 +222,7 @@ export default class HoverEditorPlugin extends Plugin {
                 .setIcon("popup-open")
                 .setTitle("Open in Hover Editor")
                 .onClick(async () => {
-                  const newLeaf = plugin.spawnPopover(), {autoFocus} = plugin.settings;
+                  const newLeaf = getPlugin().spawnPopover(), {autoFocus} = getPlugin().settings;
                   await newLeaf.setViewState({...this.leaf.getViewState(), active: autoFocus}, {focus: autoFocus});
                   if (autoFocus) {
                     await sleep(200)
@@ -233,7 +236,7 @@ export default class HoverEditorPlugin extends Plugin {
                 .setIcon("popup-open")
                 .setTitle("Convert to Hover Editor")
                 .onClick(() => {
-                  plugin.convertLeafToPopover(this.leaf);
+                  getPlugin().convertLeafToPopover(this.leaf);
                 })
                 .setSection?.("open");
             });
@@ -243,7 +246,7 @@ export default class HoverEditorPlugin extends Plugin {
                 .setIcon("popup-open")
                 .setTitle("Dock Hover Editor to workspace")
                 .onClick(() => {
-                  plugin.dockPopoverToWorkspace(this.leaf);
+                  getPlugin().dockPopoverToWorkspace(this.leaf);
                 })
                 .setSection?.("open");
             });
@@ -287,16 +290,16 @@ export default class HoverEditorPlugin extends Plugin {
   }
 
   patchMarkdownPreviewRenderer() {
-    const plugin = this;
+    const getSettings = () => this.settings;
     const uninstaller = around(MarkdownPreviewRenderer as MarkdownPreviewRendererStatic, {
-      registerDomEvents(old: Function) {
+      registerDomEvents(old: (...args: unknown[]) => unknown) {
         return function (
           el: HTMLElement,
           instance: { getFile?(): TFile; hoverParent?: HoverParent, info?: HoverParent & { getFile(): TFile} },
           ...args: unknown[]
         ) {
           el?.on("mouseover", ".internal-embed.is-loaded", (event: MouseEvent, targetEl: HTMLElement) => {
-            if (targetEl && plugin.settings.hoverEmbeds) {
+            if (targetEl && getSettings().hoverEmbeds) {
               app.workspace.trigger("hover-link", {
                 event: event,
                 source: targetEl.matchParent(".markdown-source-view") ? "editor" : "preview",
@@ -342,8 +345,8 @@ export default class HoverEditorPlugin extends Plugin {
           if (old.call(this, arg1, arg2)) return true;
 
           // Handle old/new API parameter swap
-          let cb:     leafIterator  = (typeof arg1 === "function" ? arg1 : arg2) as leafIterator;
-          let parent: WorkspaceItem = (typeof arg1 === "function" ? arg2 : arg1) as WorkspaceItem;
+          const cb:   leafIterator  = (typeof arg1 === "function" ? arg1 : arg2) as leafIterator;
+          const parent: WorkspaceItem = (typeof arg1 === "function" ? arg2 : arg1) as WorkspaceItem;
 
           if (!parent) return false;  // <- during app startup, rootSplit can be null
           if (layoutChanging) return false;  // Don't let HEs close during workspace change
@@ -390,21 +393,21 @@ export default class HoverEditorPlugin extends Plugin {
     const SlidingPanesPlugin = this.app.plugins.plugins["sliding-panes-obsidian"]?.constructor;
     if (SlidingPanesPlugin) {
       const uninstaller = around(SlidingPanesPlugin.prototype, {
-        handleFileOpen(old: Function) {
+        handleFileOpen(old: (...args: unknown[]) => unknown) {
           return function (...args: unknown[]) {
             // sliding panes needs to ignore popover open events or else it freaks out
             if (isHoverLeaf(this.app.workspace.activeLeaf)) return;
             return old.call(this, ...args);
           };
         },
-        handleLayoutChange(old: Function) {
+        handleLayoutChange(old: (...args: unknown[]) => unknown) {
           return function (...args: unknown[]) {
             // sliding panes needs to ignore popovers or else it activates the wrong pane
             if (isHoverLeaf(this.app.workspace.activeLeaf)) return;
             return old.call(this, ...args);
           };
         },
-        focusActiveLeaf(old: Function) {
+        focusActiveLeaf(old: (...args: unknown[]) => unknown) {
           return function (...args: unknown[]) {
             // sliding panes tries to add popovers to the root split if we don't exclude them
             if (isHoverLeaf(this.app.workspace.activeLeaf)) return;
@@ -417,17 +420,17 @@ export default class HoverEditorPlugin extends Plugin {
   }
 
   patchLinkHover() {
-    const plugin = this;
+    const getPlugin = () => this;
     const pagePreviewPlugin = this.app.internalPlugins.plugins["page-preview"];
     if (!pagePreviewPlugin.enabled) return;
     const uninstaller = around(pagePreviewPlugin.instance.constructor.prototype, {
-      onHoverLink(old: Function) {
+      onHoverLink(old: (...args: unknown[]) => unknown) {
         return function (options: { event: MouseEvent }, ...args: unknown[]) {
           if (options && isA(options.event, MouseEvent)) setMouseCoords(options.event);
           return old.call(this, options, ...args);
         };
       },
-      onLinkHover(old: Function) {
+      onLinkHover(old: (...args: unknown[]) => unknown) {
         return function (
           parent: HoverEditorParent,
           targetEl: HTMLElement,
@@ -439,20 +442,20 @@ export default class HoverEditorPlugin extends Plugin {
           const {subpath} = parseLinktext(linkText);
           if (subpath && subpath[0] === "#") {
             if (subpath.startsWith("#[^")) {
-              if (plugin.settings.footnotes !== "always") {
+              if (getPlugin().settings.footnotes !== "always") {
                 return old.call(this, parent, targetEl, linkText, path, state, ...args);
               }
             } else if (subpath.startsWith("#^")) {
-              if (plugin.settings.blocks !== "always") {
+              if (getPlugin().settings.blocks !== "always") {
                 return old.call(this, parent, targetEl, linkText, path, state, ...args);
               }
             } else {
-              if (plugin.settings.headings !== "always") {
+              if (getPlugin().settings.headings !== "always") {
                 return old.call(this, parent, targetEl, linkText, path, state, ...args);
               }
             }
           }
-          onLinkHover(plugin, parent, targetEl, linkText, path, state, ...args);
+          onLinkHover(getPlugin(), parent, targetEl, linkText, path, state, ...args);
         };
       },
     });
@@ -462,7 +465,7 @@ export default class HoverEditorPlugin extends Plugin {
     pagePreviewPlugin.disable();
     pagePreviewPlugin.enable();
 
-    plugin.register(function () {
+    this.register(function () {
       if (!pagePreviewPlugin.enabled) return;
       pagePreviewPlugin.disable();
       pagePreviewPlugin.enable();
@@ -549,7 +552,7 @@ export default class HoverEditorPlugin extends Plugin {
     leaf.detach(); // close the view
     view.renderer?.worker?.terminate(); // ensure the worker is terminated
     const uninstall = around(GraphEngine.prototype, {
-      onNodeHover(old: Function) {
+      onNodeHover(old: (...args: unknown[]) => unknown) {
         return function (event: UIEvent, linkText: string, nodeType: string, ...items: unknown[]) {
           if (nodeType === "unresolved") {
             if ((this.onNodeUnhover(), isA(event, MouseEvent))) {
@@ -589,7 +592,7 @@ export default class HoverEditorPlugin extends Plugin {
   }
 
   saveSettings() {
-    this.saveData(this.settings);
+    return this.saveData(this.settings);
   }
 
   registerCommands() {
@@ -604,7 +607,7 @@ export default class HoverEditorPlugin extends Plugin {
     });
     this.addCommand({
       id: "open-new-popover",
-      name: "Open new Hover Editor",
+      name: "Open new popover",
       callback: () => {
         // Focus the leaf after it's shown
         const newLeaf = this.spawnPopover(undefined, () => this.app.workspace.setActiveLeaf(newLeaf, false, true));
@@ -612,7 +615,7 @@ export default class HoverEditorPlugin extends Plugin {
     });
     this.addCommand({
       id: "open-link-in-new-popover",
-      name: "Open link under cursor in new Hover Editor",
+      name: "Open link under cursor in new popover",
       checkCallback: (checking: boolean) => {
         const activeView = this.app.workspace.getActiveViewOfType(MarkdownView);
         if (activeView) {
@@ -632,7 +635,7 @@ export default class HoverEditorPlugin extends Plugin {
     });
     this.addCommand({
       id: "open-current-file-in-new-popover",
-      name: "Open current file in new Hover Editor",
+      name: "Open current file in new popover",
       checkCallback: (checking: boolean) => {
         const activeFile = this.app.workspace.activeEditor?.file ?? this.app.workspace.getActiveFile();
         if (activeFile) {
@@ -647,7 +650,7 @@ export default class HoverEditorPlugin extends Plugin {
     });
     this.addCommand({
       id: "convert-active-pane-to-popover",
-      name: "Convert active pane to Hover Editor",
+      name: "Convert active pane to popover",
       checkCallback: (checking: boolean) => {
         const { activeLeaf } = this.app.workspace;
         if (activeLeaf) {
@@ -661,7 +664,7 @@ export default class HoverEditorPlugin extends Plugin {
     });
     this.addCommand({
       id: "dock-active-popover-to-workspace",
-      name: "Dock active Hover Editor to workspace",
+      name: "Dock active popover to workspace",
       checkCallback: (checking: boolean) => {
         const { activeLeaf } = this.app.workspace;
         if (activeLeaf && HoverEditor.forLeaf(activeLeaf)) {
@@ -675,14 +678,14 @@ export default class HoverEditorPlugin extends Plugin {
     });
     this.addCommand({
       id: `restore-active-popover`,
-      name: `Restore active Hover Editor`,
+      name: `Restore active popover`,
       checkCallback: (checking: boolean) => {
         return restoreActivePopover(checking);
       },
     });
     this.addCommand({
       id: `minimize-active-popover`,
-      name: `Minimize active Hover Editor`,
+      name: `Minimize active popover`,
       checkCallback: (checking: boolean) => {
         return minimizeActivePopover(checking);
       },
@@ -690,7 +693,7 @@ export default class HoverEditorPlugin extends Plugin {
     snapDirections.forEach(direction => {
       this.addCommand({
         id: `snap-active-popover-to-${direction}`,
-        name: `Snap active Hover Editor to ${direction}`,
+        name: `Snap active popover to ${direction}`,
         checkCallback: (checking: boolean) => {
           return snapActivePopover(direction, checking);
         },

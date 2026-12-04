@@ -343,16 +343,17 @@ don't live in a root split, we have to copy the override:
   pointer-events: none;
 }
 
-.popover.hover-editor.snap-to-left {
+body .popover.hover-popover.hover-editor.snap-to-left {
   max-height: unset !important;
 }
 
-.popover.hover-editor.snap-to-right {
-  right: 0 !important;
+body .popover.hover-popover.hover-editor.snap-to-right {
+  right: 0;
   max-height: unset !important;
 }
 
-.popover.hover-editor.snap-to-viewport {
+body .popover.hover-popover.hover-editor.snap-to-viewport {
+  /* !important: must beat the inline max-height that toggleMinimized() sets */
   max-height: unset !important;
   max-width: unset !important;
 }
@@ -465,6 +466,15 @@ don't live in a root split, we have to copy the override:
   display: flex;
 }
 
+.popover.hover-editor.is-toggling-navbar {
+  transition: height 0.2s;
+}
+
+body .popover.hover-popover.hover-editor.is-pdf {
+  height: 800px;
+  width: 600px;
+}
+
 .popover.hover-editor.show-navbar:not(.is-minimized) .popover-title {
   opacity: 0;
 }
@@ -515,7 +525,6 @@ body .popover.hover-editor .view-content {
   z-index: 200;
   position: fixed;
   max-height: calc(100% + 1px);
-  max-width: 100%;
   height: calc(100% + 1px);
   width: 100%;
   object-fit: contain;
@@ -537,7 +546,6 @@ body .popover.hover-editor .view-content {
   margin: 0 auto;
   width: calc(100% - 20px);
   height: unset;
-  max-height: 95vh;
   object-fit: contain;
   left: 0;
   right: 0;

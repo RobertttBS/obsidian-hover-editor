@@ -60,6 +60,176 @@ export class SettingTab extends PluginSettingTab {
 
   hide() {}
 
+  getSettingDefinitions() {
+    return [
+      {
+        name: "Default Mode",
+        control: {
+          type: "dropdown" as const,
+          key: "defaultMode",
+          options: modeOptions,
+        },
+      },
+      {
+        name: "Auto Pin",
+        control: {
+          type: "dropdown" as const,
+          key: "autoPin",
+          options: pinOptions,
+        },
+      },
+      {
+        name: "Trigger hover preview on embeds",
+        desc: "Allow hover preview to trigger when hovering over any type of rendered embed such as images or block references",
+        control: {
+          type: "toggle" as const,
+          key: "hoverEmbeds",
+        },
+      },
+      {
+        name: "Trigger hover preview on sub-heading links",
+        desc: "Use hover editor for links to subheadings, instead of the built-in preview/editor",
+        control: {
+          type: "toggle" as const,
+          key: "headings",
+        },
+      },
+      {
+        name: "Trigger hover preview on block links",
+        desc: "Use hover editor for links to blocks, instead of the built-in preview/editor",
+        control: {
+          type: "toggle" as const,
+          key: "blocks",
+        },
+      },
+      {
+        name: "Trigger hover preview on footnotes",
+        desc: "Use hover editor for footnotes, instead of the built-in preview/editor",
+        control: {
+          type: "toggle" as const,
+          key: "footnotes",
+        },
+      },
+      {
+        name: "Auto Focus",
+        desc: "Set the hover editor as the active pane when opened",
+        control: {
+          type: "toggle" as const,
+          key: "autoFocus",
+        },
+      },
+      {
+        name: "Minimize downwards",
+        desc: "When double clicking to minimize, the window will roll down instead of rolling up",
+        control: {
+          type: "toggle" as const,
+          key: "rollDown",
+        },
+      },
+      {
+        name: "Snap to edges",
+        desc: "Quickly arrange popovers by dragging them to the edges of the screen. The left and right edges will maximize the popover vertically. The top edge will maximize the popover to fill the entire screen. Dragging the popovers away from the edges will restore the popver to its original size.",
+        control: {
+          type: "toggle" as const,
+          key: "snapToEdges",
+        },
+      },
+      {
+        name: "Show view header by default",
+        desc: "Show the view header by default when triggering a hover editor. When disabled, view headers will only show if you click the view header icon to the left of the minimize button.",
+        control: {
+          type: "toggle" as const,
+          key: "showViewHeader",
+        },
+      },
+      {
+        name: "Click to zoom image",
+        desc: "Click and hold an image within a hover editor to temporarily maximize the popover and image to fill the entire viewport. On mouse up, the hover editor will restore to its original size.",
+        control: {
+          type: "toggle" as const,
+          key: "imageZoom",
+        },
+      },
+      {
+        name: "Initial popover width",
+        desc: "Enter any valid CSS unit",
+        control: {
+          type: "text" as const,
+          key: "initialWidth",
+          placeholder: DEFAULT_SETTINGS.initialWidth,
+        },
+      },
+      {
+        name: "Initial popover height",
+        desc: "Enter any valid CSS unit",
+        control: {
+          type: "text" as const,
+          key: "initialHeight",
+          placeholder: DEFAULT_SETTINGS.initialHeight,
+        },
+      },
+      {
+        name: "Hover Trigger Delay (ms)",
+        desc: "How long to wait before showing a Hover Editor when hovering over a link",
+        control: {
+          type: "number" as const,
+          key: "triggerDelay",
+          placeholder: String(DEFAULT_SETTINGS.triggerDelay),
+        },
+      },
+      {
+        name: "Hover Close Delay (ms)",
+        desc: "How long to wait before closing a Hover Editor once the mouse leaves",
+        control: {
+          type: "number" as const,
+          key: "closeDelay",
+          placeholder: String(DEFAULT_SETTINGS.closeDelay),
+        },
+      },
+    ];
+  }
+
+  getControlValue(key: string): unknown {
+    if (key === "headings" || key === "blocks" || key === "footnotes") {
+      return this.plugin.settings[key] === "always";
+    }
+    return this.plugin.settings[key as keyof HoverEditorSettings];
+  }
+
+  setControlValue(key: string, value: unknown): Promise<void> {
+    switch (key) {
+      case "defaultMode":
+      case "autoPin":
+        this.plugin.settings[key] = String(value);
+        break;
+      case "hoverEmbeds":
+      case "autoFocus":
+      case "rollDown":
+      case "snapToEdges":
+      case "showViewHeader":
+      case "imageZoom":
+        this.plugin.settings[key] = Boolean(value);
+        break;
+      case "headings":
+      case "blocks":
+      case "footnotes":
+        this.plugin.settings[key] = value ? "always" : "never";
+        break;
+      case "initialWidth":
+        this.plugin.settings.initialWidth = parseCssUnitValue(String(value)) || DEFAULT_SETTINGS.initialWidth;
+        break;
+      case "initialHeight":
+        this.plugin.settings.initialHeight = parseCssUnitValue(String(value)) || DEFAULT_SETTINGS.initialHeight;
+        break;
+      case "triggerDelay":
+      case "closeDelay":
+        this.plugin.settings[key] = Number(value);
+        break;
+    }
+    return this.plugin.saveSettings();
+  }
+
+  // Fallback for Obsidian < 1.13; 1.13+ renders getSettingDefinitions() instead. Keep both in sync.
   display(): void {
     const { containerEl } = this;
 
@@ -68,9 +238,9 @@ export class SettingTab extends PluginSettingTab {
     new Setting(containerEl).setName("Default Mode").addDropdown(cb => {
       cb.addOptions(modeOptions);
       cb.setValue(this.plugin.settings.defaultMode);
-      cb.onChange(async value => {
+      cb.onChange(value => {
         this.plugin.settings.defaultMode = value;
-        await this.plugin.saveSettings();
+        this.plugin.saveSettings();
       });
     });
 

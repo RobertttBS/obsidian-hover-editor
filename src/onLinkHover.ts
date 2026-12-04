@@ -69,7 +69,7 @@ export function onLinkHover(
         editor.state = PopoverState.Hidden;
         editor.hide();
         editor.lockedOut = true;
-        setTimeout(unlock, 1000);
+        window.setTimeout(unlock, 1000);
       }
     };
 
@@ -83,7 +83,7 @@ export function onLinkHover(
         editor.state = PopoverState.Hidden;
         editor.hide();
         editor.lockedOut = true;
-        setTimeout(unlock, 1000);
+        window.setTimeout(unlock, 1000);
       } else {
         document.body.removeEventListener("keyup", onKeyUp, true);
       }
@@ -98,7 +98,7 @@ export function onLinkHover(
       document.body.removeEventListener("keyup", onKeyUp, true);
     });
 
-    setTimeout(() => {
+    window.setTimeout(() => {
       if (editor?.state == PopoverState.Hidden) {
         return;
       }

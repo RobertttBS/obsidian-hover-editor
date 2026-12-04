@@ -6,7 +6,7 @@ export function parseCssUnitValue(value: string) {
   if (!num) {
     return false;
   }
-  if (unitTypes.contains(unit || "px")) {
+  if (unitTypes.includes(unit || "px")) {
     return num + (unit || "px");
   } else {
     return undefined;

@@ -1,6 +1,6 @@
 import esbuild from "esbuild";
 import process from "process";
-import builtins from "builtin-modules";
+import { builtinModules } from "module";
 import copy from 'esbuild-plugin-copy';
 
 const banner = `/*
@@ -35,7 +35,7 @@ esbuild
       "electron",
       "codemirror",
       "@codemirror/view",
-      ...builtins,
+      ...builtinModules,
     ],
     format: "cjs",
     watch: !prod,

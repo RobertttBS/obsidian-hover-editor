@@ -117,7 +117,7 @@ export class HoverEditor extends nosuper(HoverPopover) {
 
   yspeed: number;
 
-  bounce?: NodeJS.Timeout;
+  bounce?: number;
 
   boundOnZoomOut: () => void;
 
@@ -246,7 +246,7 @@ export class HoverEditor extends nosuper(HoverPopover) {
       this.targetEl = targetEl;
       this.targetRect = bounds;
       const { x, y } = mouseCoords;
-      this.onTarget = overlaps(bounds, { left: x, right: x, top: y, bottom: y } as DOMRect);
+      this.onTarget = overlaps(bounds, { left: x, right: x, top: y, bottom: y });
       this.transition();
       return true;
     } else {
@@ -423,10 +423,10 @@ export class HoverEditor extends nosuper(HoverPopover) {
     const calculatedViewHeaderHeight = parseFloat(
       getComputedStyle(viewHeaderEl).getPropertyValue("--he-view-header-height"),
     );
-    this.hoverEl.style.transition = "height 0.2s";
+    this.hoverEl.addClass("is-toggling-navbar");
     this.adjustHeight(value ? calculatedViewHeaderHeight : -calculatedViewHeaderHeight);
-    setTimeout(() => {
-      this.hoverEl.style.removeProperty("transition");
+    window.setTimeout(() => {
+      this.hoverEl.removeClass("is-toggling-navbar");
       this.requestLeafMeasure();
     }, 200);
   }
@@ -480,7 +480,7 @@ export class HoverEditor extends nosuper(HoverPopover) {
   onShow() {
     // Once we've been open for closeDelay, use the closeDelay as a hiding timeout
     const { closeDelay } = this.plugin.settings;
-    setTimeout(() => (this.waitTime = closeDelay), closeDelay);
+    window.setTimeout(() => (this.waitTime = closeDelay), closeDelay);
 
     this.oldPopover?.hide();
     this.oldPopover = null;
@@ -503,7 +503,7 @@ export class HoverEditor extends nosuper(HoverPopover) {
   }
 
   startBounce() {
-    this.bounce = setTimeout(() => {
+    this.bounce = window.setTimeout(() => {
       this.hoverEl.style.left = parseFloat(this.hoverEl.style.left) + this.xspeed + "px";
       this.hoverEl.style.top = parseFloat(this.hoverEl.style.top) + this.yspeed + "px";
       this.checkHitBox();
@@ -515,7 +515,7 @@ export class HoverEditor extends nosuper(HoverPopover) {
     this.xspeed = 7;
     this.yspeed = 7;
     if (this.bounce) {
-      clearTimeout(this.bounce);
+      window.clearTimeout(this.bounce);
       this.bounce = undefined;
       const el = this.hoverEl.querySelector(".view-content") as HTMLElement;
       if (el?.style) {
@@ -529,8 +529,8 @@ export class HoverEditor extends nosuper(HoverPopover) {
   checkHitBox() {
     const x = parseFloat(this.hoverEl.style.left);
     const y = parseFloat(this.hoverEl.style.top);
-    const width = parseFloat(this.hoverEl.style.width);
-    const height = parseFloat(this.hoverEl.style.height);
+    const width = this.hoverEl.offsetWidth;
+    const height = this.hoverEl.offsetHeight;
     if (x <= 0 || x + width >= this.document.body.offsetWidth) {
       this.xspeed *= -1;
       this.pickColor();
@@ -556,7 +556,7 @@ export class HoverEditor extends nosuper(HoverPopover) {
     if (this.shouldShow()) {
       if (this.state === PopoverState.Hiding) {
         this.state = PopoverState.Shown;
-        clearTimeout(this.timer);
+        window.clearTimeout(this.timer);
       }
     } else {
       if (this.state === PopoverState.Showing) {
@@ -645,7 +645,7 @@ export class HoverEditor extends nosuper(HoverPopover) {
     // custom hover editor logic
     if (pos) {
       // give positionEl a chance to adjust the position before we read the coords
-      setTimeout(() => {
+      window.setTimeout(() => {
         const left = parseFloat(this.hoverEl.style.left);
         const top = parseFloat(this.hoverEl.style.top);
         this.hoverEl.setAttribute("data-x", String(left));
@@ -713,25 +713,24 @@ export class HoverEditor extends nosuper(HoverPopover) {
 
   registerInteract() {
     const viewPortBounds: HTMLElement = this.document.querySelector("div.app-container, div.workspace-split")!;
-    const self = this;
-    const calculateBoundaryRestriction = function (
+    const calculateBoundaryRestriction = (
       eventX: number,
       eventY: number,
       interaction: Interaction<keyof ActionMap>,
-    ) {
+    ) => {
       const { top, right, bottom, left, x, y, width, height } = viewPortBounds.getBoundingClientRect();
       const boundingRect = { top, right, bottom, left, x, y, width, height };
       if (interaction.pointerType === "reflow") {
         // if we're reflowing, we want to keep the window fully inside the viewport
-        self.dragElementRect.bottom = 1;
+        this.dragElementRect.bottom = 1;
       } else {
-        self.dragElementRect.bottom = 0;
+        this.dragElementRect.bottom = 0;
       }
-      if (self.plugin.settings.snapToEdges) {
+      if (this.plugin.settings.snapToEdges) {
         boundingRect.top = top - 30;
-        boundingRect.bottom = bottom - self.headerHeight;
+        boundingRect.bottom = bottom - this.headerHeight;
       } else {
-        boundingRect.bottom = bottom - self.headerHeight;
+        boundingRect.bottom = bottom - this.headerHeight;
       }
       return boundingRect;
     };
@@ -740,11 +739,11 @@ export class HoverEditor extends nosuper(HoverPopover) {
     const imgRatio = this.hoverEl.dataset?.imgRatio ? parseFloat(this.hoverEl.dataset?.imgRatio) : undefined;
     this.resizeModifiers = [
       this.interactStatic.modifiers.restrictEdges({
-        outer: self.calculateBoundaries.bind(this),
+        outer: this.calculateBoundaries.bind(this),
       }),
       this.interactStatic.modifiers.restrictSize({
-        min: self.calculateMinSize.bind(this),
-        max: self.calculateMaxSize.bind(this),
+        min: this.calculateMinSize.bind(this),
+        max: this.calculateMaxSize.bind(this),
       }),
       this.interactStatic.modifiers.aspectRatio({
         ratio: imgRatio || "preserve",
@@ -775,22 +774,22 @@ export class HoverEditor extends nosuper(HoverPopover) {
         allowFrom: ".popover-titlebar",
 
         listeners: {
-          start(event: DragEvent) {
+          start: (event: DragEvent) => {
             // only auto pin if the drag with user initiated
             // this avoids a reflow causing an auto pin
-            if (event.buttons) self.togglePin(true);
+            if (event.buttons) this.togglePin(true);
             if (event.buttons && isA(event.target, HTMLElement)) {
               event.target.addClass("is-dragging");
-              self.activate();
+              this.activate();
             }
           },
-          end(event: DragEvent) {
+          end: (event: DragEvent) => {
             if (isA(event.target, HTMLElement)) {
               event.target.removeClass("is-dragging");
             }
-            self.requestLeafMeasure();
+            this.requestLeafMeasure();
           },
-          move: dragMoveListener.bind(self),
+          move: dragMoveListener.bind(this),
         },
       })
       .resizable({
@@ -802,20 +801,20 @@ export class HoverEditor extends nosuper(HoverPopover) {
         },
         modifiers: this.resizeModifiers,
         listeners: {
-          start(event: ResizeEvent) {
+          start: (event: ResizeEvent) => {
             const viewEl = event.target as HTMLElement;
-            self.activate();
+            this.activate();
             viewEl.style.removeProperty("max-height");
-            const viewHeaderHeight = (self.hoverEl.querySelector(".view-header") as HTMLElement)?.offsetHeight;
-            const titlebarHeight = self.titleEl.offsetHeight;
+            const viewHeaderHeight = (this.hoverEl.querySelector(".view-header") as HTMLElement)?.offsetHeight;
+            const titlebarHeight = this.titleEl.offsetHeight;
 
             windowChromeHeight = titlebarHeight + viewHeaderHeight;
             firstMovement = true;
             // only auto pin if the drag with user initiated
             // this avoids a reflow causing an auto pin
-            if (event.buttons) self.togglePin(true);
+            if (event.buttons) this.togglePin(true);
           },
-          move: function (event: ResizeEvent) {
+          move: (event: ResizeEvent) => {
             if (!event?.deltaRect || !event.edges) return;
             const { target } = event;
             let { x, y } = target.dataset;
@@ -829,7 +828,7 @@ export class HoverEditor extends nosuper(HoverPopover) {
             x = String((parseFloat(x) || 0) + event.deltaRect?.left);
             y = String((parseFloat(y) || 0) + event.deltaRect?.top);
 
-            if (self.constrainAspectRatio && imgRatio && event.buttons !== undefined) {
+            if (this.constrainAspectRatio && imgRatio && event.buttons !== undefined) {
               // don't run if this was an automated resize (ie. reflow)
               if (firstMovement) {
                 // adjustments to compensate for the titlebar height
@@ -858,11 +857,6 @@ export class HoverEditor extends nosuper(HoverPopover) {
                 y = String(parseFloat(target.style.top));
                 x = String(parseFloat(target.style.left));
               }
-            } else {
-              if (imgRatio && height > this?.document?.body.offsetHeight) {
-                height = height / 1.5;
-                width = height * imgRatio;
-              }
             }
 
             Object.assign(target.style, {
@@ -874,8 +868,8 @@ export class HoverEditor extends nosuper(HoverPopover) {
 
             Object.assign(target.dataset, { x, y });
           },
-          end: function (event: ResizeEvent) {
-            if (event.rect.height > self.headerHeight) {
+          end: (event: ResizeEvent) => {
+            if (event.rect.height > this.headerHeight) {
               event.target.removeAttribute("data-restore-height");
             }
             i.reflow({ name: "drag", axis: "xy" });
@@ -958,7 +952,7 @@ export class HoverEditor extends nosuper(HoverPopover) {
     // A timer might be pending to call show() for the first time, make sure
     // it doesn't bring us back up after we close
     if (this.timer) {
-      clearTimeout(this.timer);
+      window.clearTimeout(this.timer);
       this.timer = 0;
     }
 
@@ -1045,8 +1039,9 @@ export class HoverEditor extends nosuper(HoverPopover) {
       // TODO: temporary workaround to prevent image popover from disappearing immediately when using live preview
       if (
         this.plugin.settings.autoFocus &&
-        this.parent?.hasOwnProperty("editorEl") &&
-        (this.parent as unknown as MarkdownEditView).editorEl!.hasClass("is-live-preview")
+        this.parent &&
+        Object.prototype.hasOwnProperty.call(this.parent, "editorEl") &&
+        (this.parent as unknown as MarkdownEditView).editorEl.hasClass("is-live-preview")
       ) {
         this.waitTime = 3000;
       }
@@ -1056,8 +1051,9 @@ export class HoverEditor extends nosuper(HoverPopover) {
       this.hoverEl.dataset.imgWidth = String(img.naturalWidth);
       this.hoverEl.dataset.imgRatio = String(img.naturalWidth / img.naturalHeight);
     } else if (leafViewType === "pdf") {
-      this.hoverEl.style.height = "800px";
-      this.hoverEl.style.width = "600px";
+      this.hoverEl.addClass("is-pdf");
+      this.hoverEl.style.removeProperty("height");
+      this.hoverEl.style.removeProperty("width");
     }
     if (state.state?.mode === "source") this.whenShown(() => {
       // Not sure why this is needed, but without it we get issue #186
@@ -1069,7 +1065,7 @@ export class HoverEditor extends nosuper(HoverPopover) {
 
   displayOpenFileAction(file: TFile) {
     const leaf = this.attachLeaf();
-    const view = leaf.view! as EmptyView;
+    const view = leaf.view as EmptyView;
     view.emptyTitleEl.hide();
     view.actionListEl.empty();
     const { actionListEl } = view;
@@ -1091,7 +1087,7 @@ export class HoverEditor extends nosuper(HoverPopover) {
       if (!createEl) return;
       createEl.textContent = `${linkText} is not yet created. Click to create.`;
       if (this.plugin.settings.autoFocus) {
-        setTimeout(() => {
+        window.setTimeout(() => {
           createEl?.focus();
         }, 200);
       }
@@ -1138,47 +1134,43 @@ export class HoverEditor extends nosuper(HoverPopover) {
           // 1ms.  (They're both triggered by a file-open event that happens
           // in a timeout 0ms after setActiveLeaf, so we register now and
           // uninstall later to ensure our uninstalls happen after the event.)
-          setTimeout(
-            around(Workspace.prototype, {
-              recordMostRecentOpenedFile(old) {
-                return function (_file: TFile) {
-                  // Don't update the quick switcher's recent list
-                  if (_file !== file) {
-                    return old.call(this, _file);
-                  }
-                };
-              },
-            }),
-            1,
-          );
+          const uninstallRecord = around(Workspace.prototype, {
+            recordMostRecentOpenedFile(old) {
+              return function (_file: TFile) {
+                // Don't update the quick switcher's recent list
+                if (_file !== file) {
+                  return old.call(this, _file);
+                }
+              };
+            },
+          });
+          window.setTimeout(() => uninstallRecord(), 1);
           const recentFiles = this.plugin.app.plugins.plugins["recent-files-obsidian"];
           if (recentFiles) {
             const view = this.plugin.app.workspace.getLeavesOfType("recent-files").first()?.view
-            setTimeout(
-              around(recentFiles, {
-                shouldAddFile(old) {
-                  return function (_file: TFile) {
-                    // Don't update the Recent Files plugin
-                    return _file !== file && old.call(this, _file);
-                  };
-                },
-                update(old) {
-                  // Newer versions of the plugin need this instead
-                  return function (_file) {
-                    if (view && _file === file) {
-                      // Recent Files 1.7.4+ tries to redraw on file-open event,
-                      // which will lose the original hovered element on
-                      // autofocus (see #326, tgrosinger/recent-files-obsidian#132)
-                      defer(around(view as unknown as {redraw(): void}, {redraw() {
-                        return function() {} // no-op: block refresh from happening in this microtick
-                      }}))
-                    }
-                    return old.call(this, _file === file ? null : _file);
+            const uninstallRecent = around(recentFiles, {
+              shouldAddFile(old) {
+                return function (_file: TFile) {
+                  // Don't update the Recent Files plugin
+                  return _file !== file && old.call(this, _file);
+                };
+              },
+              update(old) {
+                // Newer versions of the plugin need this instead
+                return function (_file) {
+                  if (view && _file === file) {
+                    // Recent Files 1.7.4+ tries to redraw on file-open event,
+                    // which will lose the original hovered element on
+                    // autofocus (see #326, tgrosinger/recent-files-obsidian#132)
+                    defer(around(view as unknown as {redraw(): void}, {redraw() {
+                      return function() {} // no-op: block refresh from happening in this microtick
+                    }}))
                   }
+                  return old.call(this, _file === file ? null : _file);
                 }
-              }),
-              1,
-            );
+              }
+            });
+            window.setTimeout(() => uninstallRecent(), 1);
           }
         });
       } else if (!this.plugin.settings.autoFocus && !this.detaching) {
@@ -1408,7 +1400,7 @@ function unframedWindow(win: Window) {
  */
 function unframed(win: Window) {
   let x = 0, y = 0, scale = 1;
-  for(var el: Element; el = win.frameElement!; win = el.win) {
+  for (let el = win.frameElement; el; win = el.win, el = win.frameElement) {
     const rect = el.getBoundingClientRect()
     const ratio = rect.width / el.clientWidth
     scale *= ratio

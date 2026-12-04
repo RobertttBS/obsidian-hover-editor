@@ -8,7 +8,6 @@ module.exports = {
     tsconfigRootDir: __dirname,
   },
   extends: [
-    "plugin:import/typescript",
     "eslint:recommended",
     "plugin:prettier/recommended",  
     "plugin:@typescript-eslint/eslint-recommended",
@@ -22,11 +21,6 @@ module.exports = {
   plugins: [
     "@typescript-eslint",
   ],
-  settings: {
-    "import/parsers": {
-      "@typescript-eslint/parser": [".ts", ".tsx"],
-    },
-  },
   rules: {
     "no-unused-vars": "off",
     "max-len": [
@@ -42,8 +36,6 @@ module.exports = {
       },
     ],
     "react/jsx-filename-extension": "off",
-    "import/no-extraneous-dependencies": "off",
-    "import/no-unresolved": "off",
     "linebreak-style": ["error", "unix"],
     "@typescript-eslint/no-non-null-assertion": "off",
     "@typescript-eslint/no-unused-vars": ["error", { args: "none" }],
